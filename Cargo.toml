@@ -2,9 +2,9 @@
 name = "snusbase-mcp"
 version = "0.1.0"
 edition = "2021"
-authors = ["Your Name <your.email@example.com>"]
+authors = ["cbxss"]
 description = "MCP server for Snusbase API - search data breaches, IP WHOIS, and hash lookups"
-repository = "https://github.com/YOUR_USERNAME/snusbase-mcp"
+repository = "https://github.com/cbxss/snusbase-mcp"
 license = "MIT"
 keywords = ["mcp", "snusbase", "breach", "security", "osint"]
 categories = ["command-line-utilities", "api-bindings"]

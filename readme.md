@@ -18,14 +18,14 @@ A Rust-based Model Context Protocol (MCP) server that provides integration with 
 ### Option 1: Quick Install (macOS/Linux)
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/YOUR_USERNAME/snusbase-mcp/main/install.sh | bash
+curl -sSL https://raw.githubusercontent.com/cbxss/snusbase-mcp/main/install.sh | bash
 ```
 
 This will automatically download and install the latest release for your platform.
 
 ### Option 2: Download Pre-built Binary
 
-1. Download the latest release for your platform from [Releases](https://github.com/YOUR_USERNAME/snusbase-mcp/releases):
+1. Download the latest release for your platform from [Releases](https://github.com/cbxss/snusbase-mcp/releases):
    - **macOS (Apple Silicon)**: `snusbase-mcp-macos-aarch64.tar.gz`
    - **macOS (Intel)**: `snusbase-mcp-macos-x86_64.tar.gz`
    - **Linux (x86_64)**: `snusbase-mcp-linux-x86_64.tar.gz`

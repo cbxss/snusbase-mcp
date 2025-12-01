@@ -26,7 +26,7 @@ case "$OS" in
         ;;
     *)
         echo "Unsupported OS: $OS"
-        echo "Please download manually from: https://github.com/YOUR_USERNAME/snusbase-mcp/releases"
+        echo "Please download manually from: https://github.com/cbxss/snusbase-mcp/releases"
         exit 1
         ;;
 esac
@@ -34,7 +34,7 @@ esac
 echo "Detected platform: $PLATFORM"
 
 # Get latest release
-LATEST_RELEASE=$(curl -s https://api.github.com/repos/YOUR_USERNAME/snusbase-mcp/releases/latest | grep -o '"tag_name": "[^"]*' | cut -d'"' -f4)
+LATEST_RELEASE=$(curl -s https://api.github.com/repos/cbxss/snusbase-mcp/releases/latest | grep -o '"tag_name": "[^"]*' | cut -d'"' -f4)
 
 if [ -z "$LATEST_RELEASE" ]; then
     echo "Error: Could not fetch latest release"
@@ -44,7 +44,7 @@ fi
 echo "Latest version: $LATEST_RELEASE"
 
 # Download binary
-DOWNLOAD_URL="https://github.com/YOUR_USERNAME/snusbase-mcp/releases/download/${LATEST_RELEASE}/snusbase-mcp-${PLATFORM}.tar.gz"
+DOWNLOAD_URL="https://github.com/cbxss/snusbase-mcp/releases/download/${LATEST_RELEASE}/snusbase-mcp-${PLATFORM}.tar.gz"
 echo "Downloading from: $DOWNLOAD_URL"
 
 curl -L "$DOWNLOAD_URL" -o /tmp/snusbase-mcp.tar.gz
