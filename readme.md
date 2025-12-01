@@ -29,7 +29,6 @@ This will automatically download and install the latest release for your platfor
    - **macOS (Apple Silicon)**: `snusbase-mcp-macos-aarch64.tar.gz`
    - **macOS (Intel)**: `snusbase-mcp-macos-x86_64.tar.gz`
    - **Linux (x86_64)**: `snusbase-mcp-linux-x86_64.tar.gz`
-   - **Linux (ARM64)**: `snusbase-mcp-linux-aarch64.tar.gz`
    - **Windows**: `snusbase-mcp-windows-x86_64.zip`
 
 2. Extract the archive:

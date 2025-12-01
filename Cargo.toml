@@ -1,6 +1,6 @@
 [package]
 name = "snusbase-mcp"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 authors = ["cbxss"]
 description = "MCP server for Snusbase API - search data breaches, IP WHOIS, and hash lookups"

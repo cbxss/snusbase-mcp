@@ -18,11 +18,7 @@ case "$OS" in
         fi
         ;;
     Linux)
-        if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then
-            PLATFORM="linux-aarch64"
-        else
-            PLATFORM="linux-x86_64"
-        fi
+        PLATFORM="linux-x86_64"
         ;;
     *)
         echo "Unsupported OS: $OS"
