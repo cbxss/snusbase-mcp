@@ -78,7 +78,8 @@ async fn search_forwards_parameters_and_returns_structured_content() {
         .and(body_json(json!({
             "terms": ["example.com"],
             "types": ["_domain", "lastip"],
-            "wildcard": true
+            "wildcard": true,
+            "group_by": false
         })))
         .respond_with(ResponseTemplate::new(200).set_body_json(&response))
         .mount(&api)
@@ -87,7 +88,7 @@ async fn search_forwards_parameters_and_returns_structured_content() {
     let result = call(
         &api,
         "snusbase_search",
-        json!({"terms": ["example.com"], "types": ["_domain", "lastip"], "wildcard": true}),
+        json!({"terms": ["example.com"], "types": ["_domain", "lastip"], "wildcard": true, "group_by": false}),
     )
     .await;
 
@@ -171,8 +172,5 @@ async fn api_failures_are_visible_tool_errors() {
 
     let result = call(&api, "snusbase_ip_whois", json!({"terms": ["1.1.1.1"]})).await;
     let text = error_text(&result);
-    assert!(
-        text.contains("Rate limit exceeded") && text.contains("42"),
-        "{text}"
-    );
+    assert!(text.contains("resets in 42 seconds"), "{text}");
 }

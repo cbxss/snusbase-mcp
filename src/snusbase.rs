@@ -3,6 +3,7 @@ use reqwest::{Client, RequestBuilder, StatusCode};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::time::Duration;
 
 const BASE_URL: &str = "https://api.snusbase.com";
 
@@ -27,6 +28,15 @@ pub enum SearchType {
     Domain,
 }
 
+/// A column name, or `false` to turn grouping off.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+#[schemars(inline)]
+pub enum GroupBy {
+    Column(String),
+    Enabled(bool),
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 #[schemars(inline)]
@@ -43,12 +53,12 @@ pub struct SearchRequest {
     pub terms: Vec<String>,
     /// Types of data to search
     pub types: Vec<SearchType>,
-    /// Enable wildcard matching (% for any characters, _ for single character)
+    /// Enable wildcard matching (% for any characters, _ for single character). A term cannot start with a wildcard
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wildcard: Option<bool>,
-    /// How to group results (defaults to 'db' for database)
+    /// Column to group results by (defaults to 'db' for database), or false for no grouping
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub group_by: Option<String>,
+    pub group_by: Option<GroupBy>,
     /// Restrict search to specific database tables
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tables: Option<Vec<String>>,
@@ -82,6 +92,8 @@ impl SnusbaseClient {
 
     pub fn with_base_url(api_key: String, base_url: impl Into<String>) -> Result<Self> {
         let client = Client::builder()
+            .connect_timeout(Duration::from_secs(10))
+            .read_timeout(Duration::from_secs(120))
             .build()
             .context("Failed to create HTTP client")?;
 
@@ -133,9 +145,7 @@ impl SnusbaseClient {
                 .get("X-Rate-Limit-Reset")
                 .and_then(|v| v.to_str().ok())
             {
-                Some(reset) => bail!(
-                    "Rate limit exceeded. Please try again later (X-Rate-Limit-Reset: {reset})."
-                ),
+                Some(reset) => bail!("Rate limit exceeded. It resets in {reset} seconds."),
                 None => bail!("Rate limit exceeded. Please try again later."),
             }
         }

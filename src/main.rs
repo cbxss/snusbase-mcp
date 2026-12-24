@@ -15,7 +15,7 @@ use snusbase::{HashLookupRequest, IpWhoisRequest, SearchRequest, SnusbaseClient}
 use std::env;
 use tracing::info;
 use tracing_appender::rolling::{RollingFileAppender, Rotation};
-use tracing_subscriber::EnvFilter;
+use tracing_subscriber::{EnvFilter, fmt::writer::BoxMakeWriter};
 
 #[derive(Clone)]
 struct SnusbaseServer {
@@ -89,16 +89,21 @@ async fn main() -> Result<()> {
     // Load environment variables
     dotenvy::dotenv().ok();
 
-    // Create logs directory if it doesn't exist
-    std::fs::create_dir_all("logs").ok();
-
-    // Set up file appender for logging
-    let file_appender = RollingFileAppender::new(Rotation::DAILY, "logs", "snusbase-mcp.log");
+    // Log to a file, or to stderr when the working directory is not writable
+    // (some desktop clients start servers in `/`)
+    let writer = match RollingFileAppender::builder()
+        .rotation(Rotation::DAILY)
+        .filename_prefix("snusbase-mcp.log")
+        .build("logs")
+    {
+        Ok(file) => BoxMakeWriter::new(file),
+        Err(_) => BoxMakeWriter::new(std::io::stderr),
+    };
 
     // Initialize the tracing subscriber
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::from_default_env().add_directive(tracing::Level::INFO.into()))
-        .with_writer(file_appender)
+        .with_writer(writer)
         .with_target(false)
         .with_thread_ids(true)
         .with_file(true)

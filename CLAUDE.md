@@ -18,16 +18,16 @@ This is an MCP (Model Context Protocol) server that provides integration with th
 
 2. **Database Statistics** - `GET https://api.snusbase.com/data/stats`
    - Returns metadata about available databases
-   - Rate limit: 512 requests per minute
+   - Rate limit: 256 requests per 2 minutes
 
 3. **IP WHOIS Lookup** - `POST https://api.snusbase.com/tools/ip-whois`
    - WHOIS information for IP addresses
-   - Rate limit: 512 requests per minute
+   - Rate limit: 256 requests per 2 minutes
 
 4. **Hash Lookup** - `POST https://api.snusbase.com/tools/hash-lookup`
    - Reverse hash lookups
    - Required params: `terms`, `types` (`hash` and/or `password`)
-   - Rate limit: 512 requests per minute
+   - Rate limit: 256 requests per 2 minutes
 
 ### Authentication
 
@@ -58,7 +58,7 @@ All endpoints return JSON with:
 
 ### Rate Limiting
 
-When rate limits are exceeded, API returns HTTP 429 with reset information in headers.
+When rate limits are exceeded, API returns HTTP 429. The `X-Rate-Limit-Reset` header holds the seconds until the window resets.
 
 ## MCP Server Architecture
 
@@ -129,7 +129,7 @@ src/
 - Async runtime: `tokio`
 - Error handling: `anyhow` for error propagation
 - Environment variables: `dotenvy` for .env file support
-- Logging: `tracing` with file appender to `logs/` directory
+- Logging: `tracing` with file appender to `logs/` directory, falling back to stderr if it cannot be created
 - `Cargo.lock` is committed, and release builds use `--locked`
 - Tool input validation happens via serde deserialization
 - Wildcard search can be expensive
