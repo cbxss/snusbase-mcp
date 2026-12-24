@@ -2,6 +2,8 @@
 
 A Rust-based Model Context Protocol (MCP) server that provides integration with the Snusbase API for data breach searches, IP WHOIS lookups, and hash lookups.
 
+Built on [`rmcp`](https://github.com/modelcontextprotocol/rust-sdk), the official Rust MCP SDK. It implements MCP revision [2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28) and still accepts clients that use the older `initialize` handshake.
+
 ## Features
 
 - **Database Search**: Search across data breach databases by email, username, password, hash, name, IP, or domain
@@ -51,7 +53,7 @@ sudo mv snusbase-mcp /usr/local/bin/
 
 ### Option 3: Build from Source
 
-Required: Rust 1.70 or later
+Required: Rust 1.88 or later
 
 1. Clone the repository:
 ```bash
@@ -123,6 +125,8 @@ Add to your Claude Desktop configuration:
 
 ## Available Tools
 
+Results are returned as `structuredContent`, with the same JSON in a text block. Snusbase API failures are returned as tool errors (`isError: true`) that include the API's message.
+
 ### snusbase_search
 Search across data breach databases.
 
@@ -149,6 +153,7 @@ Reverse lookup password hashes.
 
 **Parameters:**
 - `terms` (required): Array of password hashes
+- `types` (optional): What the terms are, `hash` (default) or `password`
 
 ## Rate Limits
 

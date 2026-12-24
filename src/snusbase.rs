@@ -1,208 +1,161 @@
-use anyhow::{Context, Result};
-use reqwest::Client;
+use anyhow::{Context, Result, bail};
+use reqwest::{Client, RequestBuilder, StatusCode};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use serde_json::Value;
 
 const BASE_URL: &str = "https://api.snusbase.com";
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct SnusbaseClient {
     client: Client,
     api_key: String,
+    base_url: String,
 }
 
-// Request types
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+#[schemars(inline)]
+pub enum SearchType {
+    Email,
+    Username,
+    Password,
+    Hash,
+    Name,
+    LastIp,
+    #[serde(rename = "_domain")]
+    Domain,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+#[schemars(inline)]
+pub enum HashLookupType {
+    Hash,
+    Password,
+}
+
+// Request types. These double as the MCP tool parameters, so the doc comments
+// end up in each tool's input schema.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct SearchRequest {
+    /// Terms to search for (e.g., email addresses, usernames)
     pub terms: Vec<String>,
-    pub types: Vec<String>,
+    /// Types of data to search
+    pub types: Vec<SearchType>,
+    /// Enable wildcard matching (% for any characters, _ for single character)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wildcard: Option<bool>,
+    /// How to group results (defaults to 'db' for database)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub group_by: Option<String>,
+    /// Restrict search to specific database tables
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tables: Option<Vec<String>>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct IpWhoisRequest {
+    /// IP addresses to look up
     pub terms: Vec<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct HashLookupRequest {
+    /// Password hashes to look up
     pub terms: Vec<String>,
+    /// What the terms are: 'hash' to find plaintexts (default), 'password' to find hashes
+    #[serde(default = "default_hash_lookup_types")]
+    pub types: Vec<HashLookupType>,
 }
 
-// Response types
-#[derive(Debug, Deserialize, Serialize)]
-pub struct SearchResponse {
-    pub took: i64,
-    pub size: i64,
-    pub results: HashMap<String, Vec<HashMap<String, serde_json::Value>>>,
-    #[serde(default)]
-    pub errors: Vec<String>,
+fn default_hash_lookup_types() -> Vec<HashLookupType> {
+    vec![HashLookupType::Hash]
 }
 
-#[derive(Debug, Deserialize, Serialize)]
-pub struct StatsResponse {
-    pub took: i64,
-    pub databases: HashMap<String, DatabaseInfo>,
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-pub struct DatabaseInfo {
-    pub records: i64,
-    #[serde(default)]
-    pub description: String,
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-pub struct IpWhoisResponse {
-    pub took: i64,
-    pub size: i64,
-    pub results: HashMap<String, Vec<WhoisInfo>>,
-    #[serde(default)]
-    pub errors: Vec<String>,
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-pub struct WhoisInfo {
-    #[serde(flatten)]
-    pub data: HashMap<String, serde_json::Value>,
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-pub struct HashLookupResponse {
-    pub took: i64,
-    pub size: i64,
-    pub results: HashMap<String, Vec<HashResult>>,
-    #[serde(default)]
-    pub errors: Vec<String>,
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-pub struct HashResult {
-    #[serde(flatten)]
-    pub data: HashMap<String, serde_json::Value>,
-}
-
+/// Responses are passed through as raw JSON: field types vary between datasets,
+/// and `errors` is an array on some endpoints and an object on others.
 impl SnusbaseClient {
     pub fn new(api_key: String) -> Result<Self> {
+        Self::with_base_url(api_key, BASE_URL)
+    }
+
+    pub fn with_base_url(api_key: String, base_url: impl Into<String>) -> Result<Self> {
         let client = Client::builder()
             .build()
             .context("Failed to create HTTP client")?;
 
-        Ok(Self { client, api_key })
+        Ok(Self {
+            client,
+            api_key,
+            base_url: base_url.into(),
+        })
     }
 
     /// Search across data breach databases
-    pub async fn search(&self, request: SearchRequest) -> Result<SearchResponse> {
-        let url = format!("{}/data/search", BASE_URL);
-
-        let response = self
-            .client
-            .post(&url)
-            .header("Auth", &self.api_key)
-            .header("Content-Type", "application/json")
-            .json(&request)
-            .send()
-            .await
-            .context("Failed to send search request")?;
-
-        if response.status() == 429 {
-            anyhow::bail!("Rate limit exceeded. Please try again later.");
-        }
-
-        let response = response
-            .error_for_status()
-            .context("Search request failed")?;
-
-        response
-            .json::<SearchResponse>()
-            .await
-            .context("Failed to parse search response")
+    pub async fn search(&self, request: &SearchRequest) -> Result<Value> {
+        self.post("/data/search", request).await
     }
 
     /// Get database statistics
-    pub async fn stats(&self) -> Result<StatsResponse> {
-        let url = format!("{}/data/stats", BASE_URL);
-
-        let response = self
-            .client
-            .get(&url)
-            .header("Auth", &self.api_key)
-            .send()
-            .await
-            .context("Failed to send stats request")?;
-
-        if response.status() == 429 {
-            anyhow::bail!("Rate limit exceeded. Please try again later.");
-        }
-
-        let response = response
-            .error_for_status()
-            .context("Stats request failed")?;
-
-        response
-            .json::<StatsResponse>()
-            .await
-            .context("Failed to parse stats response")
+    pub async fn stats(&self) -> Result<Value> {
+        let url = format!("{}/data/stats", self.base_url);
+        self.send(self.client.get(url)).await
     }
 
     /// Perform IP WHOIS lookup
-    pub async fn ip_whois(&self, request: IpWhoisRequest) -> Result<IpWhoisResponse> {
-        let url = format!("{}/tools/ip-whois", BASE_URL);
-
-        let response = self
-            .client
-            .post(&url)
-            .header("Auth", &self.api_key)
-            .header("Content-Type", "application/json")
-            .json(&request)
-            .send()
-            .await
-            .context("Failed to send IP WHOIS request")?;
-
-        if response.status() == 429 {
-            anyhow::bail!("Rate limit exceeded. Please try again later.");
-        }
-
-        let response = response
-            .error_for_status()
-            .context("IP WHOIS request failed")?;
-
-        response
-            .json::<IpWhoisResponse>()
-            .await
-            .context("Failed to parse IP WHOIS response")
+    pub async fn ip_whois(&self, request: &IpWhoisRequest) -> Result<Value> {
+        self.post("/tools/ip-whois", request).await
     }
 
     /// Perform hash lookup
-    pub async fn hash_lookup(&self, request: HashLookupRequest) -> Result<HashLookupResponse> {
-        let url = format!("{}/tools/hash-lookup", BASE_URL);
+    pub async fn hash_lookup(&self, request: &HashLookupRequest) -> Result<Value> {
+        self.post("/tools/hash-lookup", request).await
+    }
 
-        let response = self
-            .client
-            .post(&url)
+    async fn post(&self, path: &str, body: &impl Serialize) -> Result<Value> {
+        let url = format!("{}{path}", self.base_url);
+        self.send(self.client.post(url).json(body)).await
+    }
+
+    async fn send(&self, request: RequestBuilder) -> Result<Value> {
+        let response = request
             .header("Auth", &self.api_key)
-            .header("Content-Type", "application/json")
-            .json(&request)
             .send()
             .await
-            .context("Failed to send hash lookup request")?;
+            .context("Failed to reach the Snusbase API")?;
 
-        if response.status() == 429 {
-            anyhow::bail!("Rate limit exceeded. Please try again later.");
+        let status = response.status();
+
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            match response
+                .headers()
+                .get("X-Rate-Limit-Reset")
+                .and_then(|v| v.to_str().ok())
+            {
+                Some(reset) => bail!(
+                    "Rate limit exceeded. Please try again later (X-Rate-Limit-Reset: {reset})."
+                ),
+                None => bail!("Rate limit exceeded. Please try again later."),
+            }
         }
 
-        let response = response
-            .error_for_status()
-            .context("Hash lookup request failed")?;
-
-        response
-            .json::<HashLookupResponse>()
+        let body = response
+            .bytes()
             .await
-            .context("Failed to parse hash lookup response")
+            .context("Failed to read the Snusbase API response")?;
+
+        if !status.is_success() {
+            // Snusbase explains failures in an `errors` field that is safe to show to users.
+            let errors = serde_json::from_slice::<Value>(&body)
+                .ok()
+                .and_then(|mut body| body.get_mut("errors").map(Value::take));
+            match errors {
+                Some(errors) => bail!("Snusbase API returned {status}: {errors}"),
+                None => bail!("Snusbase API returned {status}"),
+            }
+        }
+
+        serde_json::from_slice(&body).context("Failed to parse the Snusbase API response")
     }
 }
