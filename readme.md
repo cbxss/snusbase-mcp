@@ -192,7 +192,7 @@ Logs are written to `logs/snusbase-mcp.log` with daily rotation, or to stderr if
 
 ### Releases
 
-Merging a code change to `main` tests, builds and publishes a new patch release. For a minor or major release, set the new version in `Cargo.toml` and run `cargo check` to update `Cargo.lock` in the same pull request.
+Merging a code change to `main` tests, builds and publishes a new patch release. If GitHub has no free build machine, the release is retried every 3 hours. For a minor or major release, set the new version in `Cargo.toml` and run `cargo check` to update `Cargo.lock` in the same pull request.
 
 ## License
 
