@@ -18,15 +18,16 @@ This is an MCP (Model Context Protocol) server that provides integration with th
 
 2. **Database Statistics** - `GET https://api.snusbase.com/data/stats`
    - Returns metadata about available databases
-   - Rate limit: 512 requests per minute
+   - Rate limit: 256 requests per 2 minutes
 
 3. **IP WHOIS Lookup** - `POST https://api.snusbase.com/tools/ip-whois`
    - WHOIS information for IP addresses
-   - Rate limit: 512 requests per minute
+   - Rate limit: 256 requests per 2 minutes
 
 4. **Hash Lookup** - `POST https://api.snusbase.com/tools/hash-lookup`
    - Reverse hash lookups
-   - Rate limit: 512 requests per minute
+   - Required params: `terms`, `types` (`hash` and/or `password`)
+   - Rate limit: 256 requests per 2 minutes
 
 ### Authentication
 
@@ -51,11 +52,13 @@ All endpoints return JSON with:
 - `took`: query execution time
 - `size`: number of results
 - `results`: structured data (format varies by endpoint)
-- `errors`: optional array of error messages
+- `errors`: optional error messages (an array, except `ip-whois`, which returns an object keyed by IP)
+
+`data/stats` differs: it returns `rows`, `tables` and `features`.
 
 ### Rate Limiting
 
-When rate limits are exceeded, API returns HTTP 429 with reset information in headers.
+When rate limits are exceeded, API returns HTTP 429. The `X-Rate-Limit-Reset` header holds the seconds until the window resets.
 
 ## MCP Server Architecture
 
@@ -100,30 +103,33 @@ This is a Rust-based MCP server. Common commands:
 
 ```
 src/
-├── main.rs          # MCP server implementation with Router trait
-├── snusbase.rs      # Snusbase API client implementation
+├── main.rs          # MCP server: tool definitions, logging, stdio transport
+├── snusbase.rs      # Snusbase API client and request types
+├── tests.rs         # MCP client against the server, with a mocked Snusbase API
 ```
 
-**main.rs** - Implements the `Router` trait from `mcp-server` crate:
-- `SnusbaseRouter` struct holds the `SnusbaseClient`
-- Implements `list_tools()` to expose the 4 Snusbase tools
-- Implements `call_tool()` to dispatch tool calls to the appropriate API methods
+**main.rs** - MCP server built on `rmcp`:
+- `SnusbaseServer` struct holds the `SnusbaseClient`
+- `#[tool_router]` / `#[tool]` define the 4 Snusbase tools; `#[tool_handler]` implements `ServerHandler`
+- `tool_result()` turns API responses into `structuredContent` and API failures into tool errors
 - Sets up stdio transport and logging to `logs/snusbase-mcp.log`
 
 **snusbase.rs** - HTTP client for Snusbase API:
-- `SnusbaseClient` struct wraps `reqwest::Client` and API key
+- `SnusbaseClient` struct wraps `reqwest::Client`, the API key and the base URL
 - Implements async methods for each endpoint: `search()`, `stats()`, `ip_whois()`, `hash_lookup()`
-- Defines request/response types with serde serialization
-- Handles rate limiting (HTTP 429) and error responses
+- Request types derive `JsonSchema` and are used directly as tool parameters, so their doc comments are the parameter descriptions clients see
+- Responses are passed through as raw JSON, because field types vary between datasets
+- Handles rate limiting (HTTP 429) and surfaces the API's `errors` field
 
 ## Implementation Notes
 
-- Uses `mcp-server` and `mcp-spec` crates (v0.1) for MCP protocol implementation
-- HTTP client: `reqwest` with JSON features
-- Async runtime: `tokio` with full features
+- MCP SDK: `rmcp` v3, the official Rust SDK. It implements spec revision 2026-07-28 (stateless requests, `server/discover`) and still serves clients that use the older `initialize` handshake
+- `rmcp` default features are off to keep `chrono` out of the dependency tree
+- HTTP client: `reqwest` with JSON and rustls features
+- Async runtime: `tokio`
 - Error handling: `anyhow` for error propagation
 - Environment variables: `dotenvy` for .env file support
-- Logging: `tracing` with file appender to `logs/` directory
+- Logging: `tracing` with file appender to `logs/` directory, falling back to stderr if it cannot be created
+- `Cargo.lock` is committed, and release builds use `--locked`
 - Tool input validation happens via serde deserialization
-- Rate limit handling returns appropriate error messages
-- Wildcard search can be expensive - documented in tool descriptions
+- Wildcard search can be expensive

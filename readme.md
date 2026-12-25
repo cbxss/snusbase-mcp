@@ -2,6 +2,8 @@
 
 A Rust-based Model Context Protocol (MCP) server that provides integration with the Snusbase API for data breach searches, IP WHOIS lookups, and hash lookups.
 
+Built on [`rmcp`](https://github.com/modelcontextprotocol/rust-sdk), the official Rust MCP SDK. It implements MCP revision [2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28) and still accepts clients that use the older `initialize` handshake.
+
 ## Features
 
 - **Database Search**: Search across data breach databases by email, username, password, hash, name, IP, or domain
@@ -29,7 +31,7 @@ This will automatically download and install the latest release for your platfor
    - **macOS (Apple Silicon)**: `snusbase-mcp-macos-aarch64.tar.gz`
    - **macOS (Intel)**: `snusbase-mcp-macos-x86_64.tar.gz`
    - **Linux (x86_64)**: `snusbase-mcp-linux-x86_64.tar.gz`
-   - **Windows**: `snusbase-mcp-windows-x86_64.zip`
+   - **Windows**: `snusbase-mcp-windows-x86_64.exe.zip`
 
 2. Extract the archive:
 ```bash
@@ -51,7 +53,7 @@ sudo mv snusbase-mcp /usr/local/bin/
 
 ### Option 3: Build from Source
 
-Required: Rust 1.70 or later
+Required: Rust 1.88 or later
 
 1. Clone the repository:
 ```bash
@@ -123,14 +125,16 @@ Add to your Claude Desktop configuration:
 
 ## Available Tools
 
+Results are returned as `structuredContent`, with the same JSON in a text block. Snusbase API failures are returned as tool errors (`isError: true`) that include the API's message.
+
 ### snusbase_search
 Search across data breach databases.
 
 **Parameters:**
 - `terms` (required): Array of search terms (e.g., emails, usernames)
 - `types` (required): Array of search types: `email`, `username`, `password`, `hash`, `name`, `lastip`, `_domain`
-- `wildcard` (optional): Enable wildcard matching (`%` for any chars, `_` for single char)
-- `group_by` (optional): How to group results (default: "db")
+- `wildcard` (optional): Enable wildcard matching (`%` for any chars, `_` for single char). A term cannot start with a wildcard
+- `group_by` (optional): Column to group results by (default: "db"), or `false` for no grouping
 - `tables` (optional): Restrict to specific database tables
 
 ### snusbase_stats
@@ -149,11 +153,12 @@ Reverse lookup password hashes.
 
 **Parameters:**
 - `terms` (required): Array of password hashes
+- `types` (optional): What the terms are, `hash` (default) or `password`
 
 ## Rate Limits
 
 - **Database Search**: 2,048 requests per 12 hours
-- **Other endpoints**: 512 requests per minute
+- **Other endpoints**: 256 requests per 2 minutes
 
 The server automatically handles rate limit errors and returns appropriate error messages.
 
@@ -183,7 +188,7 @@ cargo clippy
 cargo build --release
 ```
 
-Logs are written to `logs/snusbase-mcp.log` with daily rotation.
+Logs are written to `logs/snusbase-mcp.log` with daily rotation, or to stderr if the working directory is not writable.
 
 ## License
 

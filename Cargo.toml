@@ -1,7 +1,8 @@
 [package]
 name = "snusbase-mcp"
 version = "0.1.2"
-edition = "2021"
+edition = "2024"
+rust-version = "1.88"
 authors = ["cbxss"]
 description = "MCP server for Snusbase API - search data breaches, IP WHOIS, and hash lookups"
 repository = "https://github.com/cbxss/snusbase-mcp"
@@ -10,14 +11,18 @@ keywords = ["mcp", "snusbase", "breach", "security", "osint"]
 categories = ["command-line-utilities", "api-bindings"]
 
 [dependencies]
-mcp-server = "0.1"
-mcp-spec = "0.1"
-tokio = { version = "1", features = ["full"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-reqwest = { version = "0.12", features = ["json", "rustls-tls"], default-features = false }
-anyhow = "1"
-dotenvy = "0.15"
-tracing = "0.1"
-tracing-subscriber = "0.3"
-tracing-appender = "0.2"
+rmcp = { version = "3.17", default-features = false, features = ["base64", "macros", "server", "transport-io"] }
+schemars = "1.2"
+tokio = { version = "1.55", features = ["macros", "rt-multi-thread"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+reqwest = { version = "0.13.5", features = ["json", "rustls"], default-features = false }
+anyhow = "1.0.105"
+dotenvy = "0.15.7"
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
+tracing-appender = "0.2.6"
+
+[dev-dependencies]
+rmcp = { version = "3.17", default-features = false, features = ["client"] }
+wiremock = "0.6.5"
