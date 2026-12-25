@@ -190,6 +190,10 @@ cargo build --release
 
 Logs are written to `logs/snusbase-mcp.log` with daily rotation, or to stderr if the working directory is not writable.
 
+### Releases
+
+Merging a code change to `main` tests, builds and publishes a new patch release. For a minor or major release, set the new version in `Cargo.toml` and run `cargo check` to update `Cargo.lock` in the same pull request.
+
 ## License
 
 [Add your license here]
