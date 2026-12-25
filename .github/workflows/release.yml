@@ -1,19 +1,47 @@
 name: Release
 
+# Every code change merged to main is released. The patch version goes up by
+# itself; for a minor or major release, set the version in Cargo.toml in the PR.
+# Pull requests run everything except publishing.
 on:
   push:
-    tags:
-      - 'v*'
-  # Everything except publishing also runs on pull requests
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Release one merge at a time
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  version:
+    name: Pick version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Pick version
+        id: next
+        run: |
+          version=$(.github/scripts/next-version.sh)
+          echo "version=$version" | tee -a "$GITHUB_OUTPUT"
+
   build:
     name: Build ${{ matrix.target }}
+    needs: version
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -44,6 +72,10 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+
+      - name: Set version
+        shell: bash
+        run: .github/scripts/set-version.sh ${{ needs.version.outputs.version }}
 
       - name: Test
         run: cargo test --release --locked --target ${{ matrix.target }}
@@ -79,13 +111,17 @@ jobs:
 
   release:
     name: Create Release
-    needs: build
+    needs: [version, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Download all artifacts
         uses: actions/download-artifact@v8
@@ -95,13 +131,28 @@ jobs:
       - name: Display structure of downloaded files
         run: ls -R artifacts
 
+      # Pushes made with the workflow's own token don't start another run
+      - name: Commit and tag version
+        if: github.ref == 'refs/heads/main'
+        run: |
+          if git rev-parse -q --verify "refs/tags/v$VERSION"; then
+            echo "v$VERSION is already tagged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          .github/scripts/set-version.sh "$VERSION"
+          git diff --quiet || git commit -am "Release v$VERSION"
+          git tag "v$VERSION"
+          # The tag stays on the commit that was built, even if main has moved on
+          git pull --rebase origin main
+          git push --atomic origin HEAD:main "v$VERSION"
+
       - name: Create Release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v3
         with:
+          tag_name: v${{ env.VERSION }}
           files: artifacts/**/*
-          draft: false
-          prerelease: false
+          fail_on_unmatched_files: true
           generate_release_notes: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -131,5 +131,6 @@ src/
 - Environment variables: `dotenvy` for .env file support
 - Logging: `tracing` with file appender to `logs/` directory, falling back to stderr if it cannot be created
 - `Cargo.lock` is committed, and release builds use `--locked`
+- Releases are automatic: a code change merged to `main` publishes the next patch version. Edit the version by hand only for a minor or major release
 - Tool input validation happens via serde deserialization
 - Wildcard search can be expensive
