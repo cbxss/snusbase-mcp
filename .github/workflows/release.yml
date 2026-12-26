@@ -4,15 +4,12 @@ name: Release
 # itself; for a minor or major release, set the version in Cargo.toml in the PR.
 # Pull requests run everything except publishing.
 #
-# GitHub cancels jobs that wait too long for a runner, which happens with macOS.
-# The schedule picks up any release that was missed, and does nothing otherwise.
+# Runs on main stop early when no code changed since the last version tag. The
+# schedule picks up any release that was missed, for example because GitHub
+# cancels jobs that wait too long for a runner.
 on:
   push:
     branches: [main]
-    paths:
-      - 'src/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
   pull_request:
   schedule:
     - cron: '17 */3 * * *'
@@ -66,8 +63,11 @@ jobs:
             target: x86_64-apple-darwin
             artifact_name: snusbase-mcp
             asset_name: snusbase-mcp-macos-x86_64
-          - os: macos-latest
+          # Cross-built, because Apple Silicon runners are often unavailable.
+          # An Intel Mac can't run the result, so its tests are only compiled.
+          - os: macos-26-intel
             target: aarch64-apple-darwin
+            test_args: --no-run
             artifact_name: snusbase-mcp
             asset_name: snusbase-mcp-macos-aarch64
           - os: ubuntu-latest
@@ -95,7 +95,7 @@ jobs:
         run: .github/scripts/set-version.sh ${{ needs.version.outputs.version }}
 
       - name: Test
-        run: cargo test --release --locked --target ${{ matrix.target }}
+        run: cargo test --release --locked --target ${{ matrix.target }} ${{ matrix.test_args }}
 
       - name: Build
         run: cargo build --release --locked --target ${{ matrix.target }}
@@ -117,6 +117,14 @@ jobs:
           cd target/${{ matrix.target }}/release
           7z a ${{ matrix.asset_name }}.zip ${{ matrix.artifact_name }}
           move ${{ matrix.asset_name }}.zip ../../../
+
+      # Apple Silicon refuses to run a binary without a valid signature
+      - name: Check signature (macOS arm64)
+        if: matrix.target == 'aarch64-apple-darwin'
+        run: |
+          binary=target/${{ matrix.target }}/release/${{ matrix.artifact_name }}
+          lipo -archs "$binary" | grep -x arm64
+          codesign --verify --verbose "$binary"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
