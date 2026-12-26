@@ -17,7 +17,6 @@ use tracing::info;
 use tracing_appender::rolling::{RollingFileAppender, Rotation};
 use tracing_subscriber::{EnvFilter, fmt::writer::BoxMakeWriter};
 
-#[derive(Clone)]
 struct SnusbaseServer {
     client: SnusbaseClient,
 }
@@ -86,7 +85,6 @@ fn tool_result(result: Result<Value>) -> CallToolResult {
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    // Load environment variables
     dotenvy::dotenv().ok();
 
     // Log to a file, or to stderr when the working directory is not writable
@@ -100,19 +98,13 @@ async fn main() -> Result<()> {
         Err(_) => BoxMakeWriter::new(std::io::stderr),
     };
 
-    // Initialize the tracing subscriber
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::from_default_env().add_directive(tracing::Level::INFO.into()))
         .with_writer(writer)
-        .with_target(false)
-        .with_thread_ids(true)
-        .with_file(true)
-        .with_line_number(true)
         .init();
 
     info!("Starting Snusbase MCP server");
 
-    // Get API key from environment
     let api_key =
         env::var("SNUSBASE_API_KEY").context("SNUSBASE_API_KEY environment variable not set")?;
 

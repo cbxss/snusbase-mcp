@@ -7,7 +7,6 @@ use std::time::Duration;
 
 const BASE_URL: &str = "https://api.snusbase.com";
 
-#[derive(Clone)]
 pub struct SnusbaseClient {
     client: Client,
     api_key: String,
@@ -104,23 +103,19 @@ impl SnusbaseClient {
         })
     }
 
-    /// Search across data breach databases
     pub async fn search(&self, request: &SearchRequest) -> Result<Value> {
         self.post("/data/search", request).await
     }
 
-    /// Get database statistics
     pub async fn stats(&self) -> Result<Value> {
         let url = format!("{}/data/stats", self.base_url);
         self.send(self.client.get(url)).await
     }
 
-    /// Perform IP WHOIS lookup
     pub async fn ip_whois(&self, request: &IpWhoisRequest) -> Result<Value> {
         self.post("/tools/ip-whois", request).await
     }
 
-    /// Perform hash lookup
     pub async fn hash_lookup(&self, request: &HashLookupRequest) -> Result<Value> {
         self.post("/tools/hash-lookup", request).await
     }
