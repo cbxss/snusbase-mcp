@@ -26,3 +26,6 @@ tracing-appender = "0.2.6"
 [dev-dependencies]
 rmcp = { version = "3.17", default-features = false, features = ["client"] }
 wiremock = "0.6.5"
+
+[profile.release]
+strip = true

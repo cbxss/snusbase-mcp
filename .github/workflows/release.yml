@@ -100,10 +100,6 @@ jobs:
       - name: Build
         run: cargo build --release --locked --target ${{ matrix.target }}
 
-      - name: Strip binary (Unix)
-        if: matrix.os != 'windows-latest'
-        run: strip target/${{ matrix.target }}/release/${{ matrix.artifact_name }}
-
       - name: Create tarball (Unix)
         if: matrix.os != 'windows-latest'
         run: |
@@ -145,9 +141,6 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           path: artifacts
-
-      - name: Display structure of downloaded files
-        run: ls -R artifacts
 
       # Pushes made with the workflow's own token don't start another run
       - name: Commit and tag version

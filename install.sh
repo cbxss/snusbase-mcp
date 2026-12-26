@@ -1,11 +1,8 @@
 #!/bin/bash
 set -e
 
-# Snusbase MCP Server Installation Script
-
 echo "Installing Snusbase MCP Server..."
 
-# Detect OS and architecture
 OS=$(uname -s)
 ARCH=$(uname -m)
 
@@ -29,7 +26,6 @@ esac
 
 echo "Detected platform: $PLATFORM"
 
-# Get latest release
 LATEST_RELEASE=$(curl -s https://api.github.com/repos/cbxss/snusbase-mcp/releases/latest | grep -o '"tag_name": "[^"]*' | cut -d'"' -f4)
 
 if [ -z "$LATEST_RELEASE" ]; then
@@ -39,17 +35,14 @@ fi
 
 echo "Latest version: $LATEST_RELEASE"
 
-# Download binary
 DOWNLOAD_URL="https://github.com/cbxss/snusbase-mcp/releases/download/${LATEST_RELEASE}/snusbase-mcp-${PLATFORM}.tar.gz"
 echo "Downloading from: $DOWNLOAD_URL"
 
 curl -L "$DOWNLOAD_URL" -o /tmp/snusbase-mcp.tar.gz
 
-# Extract
 echo "Extracting..."
 tar xzf /tmp/snusbase-mcp.tar.gz -C /tmp/
 
-# Install
 INSTALL_DIR="${INSTALL_DIR:-/usr/local/bin}"
 echo "Installing to $INSTALL_DIR (use sudo if needed)..."
 
@@ -59,7 +52,6 @@ else
     sudo mv /tmp/snusbase-mcp "$INSTALL_DIR/"
 fi
 
-# Cleanup
 rm /tmp/snusbase-mcp.tar.gz
 
 echo ""
